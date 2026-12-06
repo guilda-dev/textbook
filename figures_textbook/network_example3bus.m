@@ -1,104 +1,87 @@
-classdef network_example3bus < power_network
-
-    methods
-        function obj = network_example3bus(varargin)
-        
-        p = inputParser;
-        p.CaseSensitive = false;
-        addParameter(p, 'flow'    , 1            );
-        addParameter(p, 'comp2'   , 'L_impedance');
-        addParameter(p, 'lossless', {}           );
-        parse(p, varargin{:});
-        option = p.Results;
-        
-        
-        
-        %% 潮流設定 %%
-                shunt =    0;
-                switch option.flow
-                    case 0
-                        P1    =   -0.5623; Vabs1 =1.372;
-                        P2    =    0.8832; Vabs2 =1.375;
-                        P3    =   -0.3160; Vabs3 =1.337;  
-                        bus1 = bus_PV(P1, Vabs1, shunt);                                                            %母線１はPVバスに定義
-                        bus2 = bus_PV(P2, Vabs2, shunt);                                                            %母線２はPVバスに定義
-                        bus3 = bus_PV(P3, Vabs3, shunt);                                                            %母線３はPVバスに定義
-                    case 1
-                        P1    =  0.5; Vabs1 =2;
-                        P2    =   -3; Q2    =0;
-                        Vabs3 =    2; Varg3 =0;
-                        bus1 = bus_PV(P1, Vabs1, shunt);                                                            %母線１はPVバスに定義
-                        bus2 = bus_PQ(P2, Q2, shunt);                                                               %母線２はPQバスに定義
-                        bus3 = bus_slack(Vabs3, Varg3, shunt);                                                      %母線３はslackバスに定義
-                    case 2
-                        Vabs1 =    2; Varg1 =0;
-                        P2    =   -3; Q2    =0;
-                        P3    =  0.5; Vabs3 =2;
-                        bus1 = bus_slack(Vabs1, Varg1, shunt);                                                      %母線１はslackバスに定義
-                        bus2 = bus_PQ(P2, Q2, shunt);                                                               %母線２はPQバスに定義
-                        bus3 = bus_PV(P3, Vabs3, shunt);                                                            %母線３はPVバスに定義
-                end
-        
-        
-        
-        %% 機器の定義 %%
-                omega0 = 60 * 2 * pi;                                                                               %周波数60hz
-                
-                %発電機パラメータ設定
-                    machinery = array2table(...
-                                        [         1,        1,  1.569,      0.936,   0.936,  5.14,  100,  10;...    %発電機1のpara
-                                                  2,        2,  1.651,      0.911,   0.911,  5.90,   18,  10;...    %発電機2のpara
-                                                  3,        3,  1.220,      0.667,   0.667,  8.97,   12,  10],...   %発電機3のpara
-                         'VariableNames', {'No_mac', 'No_bus',   'Xd', 'Xd_prime',    'Xq',   'T',  'M', 'D'});
-                    
-                %母線１への機器
-                    comp4bus1 = generator_1axis(omega0, machinery(1, :));                                           %一軸モデルの発電機 (発電機3のパラメータ)
-                    bus1.set_component(comp4bus1);                                                                  %busのcomponentプロパティに発電機クラスを代入
-                
-                %母線2への機器
-                    switch option.comp2
-                        case 'L_impedance'
-                            comp4bus2 = load_impedance();                                                           %定インピーダンス負荷モデル
-                        case 'L_power'
-                            comp4bus2 = load_power();                                                               %定電力負荷モデル
-                        case 'Gen_1axis'
-                            comp4bus2 = generator_1axis(omega0, machinery(2, :));                                   %一軸モデルの発電機 (発電機2のパラメータ)
-                    end
-                    bus2.set_component(comp4bus2);                                                                  %busのcomponentプロパティに負荷クラスを代入
-                    
-                %母線3への機器
-                    comp4bus3 = generator_1axis(omega0, machinery(3, :));                                           %一軸モデルの発電機 (発電機3のパラメータ)
-                    bus3.set_component(comp4bus3);                                                                  %busのcomponentプロパティに発電機クラスを代入
-        
-        
-        
-        %% 送電網の定義 %%
-                %branch1,2
-                    if ismember('br12',option.lossless)
-                        y12  = - 11.6041 * 1j;
-                    else
-                        y12  = 1.3652 - 11.6041 * 1j;
-                    end
-                    br12 = branch_pi(1, 2, [real(1/y12), imag(1/y12)], 0);
-                
-                %branch2,3
-                    if ismember('br23',option.lossless)
-                        y23  = -10.5107 * 1j;
-                    else
-                        y23  = 1.9422 - 10.5107 * 1j;  
-                    end
-                    br23 = branch_pi(2, 3, [real(1/y23), imag(1/y23)], 0);
-        
-        
-        
-        %% power_netwrokクラスの定義 %%
-                obj.add_bus(bus1);                                                                                  %netのa_busプロパティにbus_PVクラスを追加
-                obj.add_bus(bus2);                                                                                  %netのa_busプロパティにbus_PVクラスを追加
-                obj.add_bus(bus3);                                                                                  %netのa_busプロパティにbus_PVクラスを追加
-                obj.add_branch(br12);                                                                               %netのa_busプロパティにbranch_piクラスを追加
-                obj.add_branch(br23);                                                                               %netのa_busプロパティにbranch_piクラスを追加
-                obj.initialize();
-        
-        end
+function net = network_example3bus(opt)
+% 教科書の 3 母線系統（例 2.1）を GUILDA v4 で作り、潮流計算まで済ませて返します。
+%
+% net = network_example3bus(flow=1, comp2="L_impedance", lossless="br23")
+%
+% 引数の意味は README の対応表にあります。
+% - flow     : 潮流設定。0 = 表 2.2 の定常値、1 = 表 3.1、2 = 表 3.2。
+% - comp2    : 母線 2 の機器。"L_impedance"（定インピーダンス負荷）、
+%              "L_power"（定電力負荷）、"Gen_1axis"（同期発電機の一軸モデル）。
+% - lossless : 損失なしにする送電線。"br12"（母線 1-2）、"br23"（母線 2-3）。
+%
+% flow=0 は表 2.2 の発電機の定常値 δ*, E* から母線電圧を計算し、母線 1 を slack 母線
+% （その |V|・偏角）、母線 2・3 を PV 母線（その P・|V|）にします。平衡点は表 2.2 の
+% δ*, E* に一致します（表 2.2 は母線 2 が発電機の場合の値です）。
+    arguments
+        opt.flow     (1,1) double {mustBeMember(opt.flow, [0, 1, 2])} = 1
+        opt.comp2    (1,1) string {mustBeMember(opt.comp2, ["L_impedance", "L_power", "Gen_1axis"])} = "L_impedance"
+        opt.lossless string {mustBeMember(opt.lossless, ["br12", "br23"])} = strings(0,1)
     end
+
+    net = PowerNetwork();
+    net.tab_parameter.base.Hz = 60;                 % 系統周波数 60 Hz（ω0 = 120π rad/s）
+
+    %% 送電線（π 型回路、対地静電容量なし）のアドミタンス y
+    y12 = 1.3652 - 11.6041j;
+    y23 = 1.9422 - 10.5107j;
+    if ismember("br12", opt.lossless), y12 = -11.6041j; end
+    if ismember("br23", opt.lossless), y23 = -10.5107j; end
+
+    %% 発電機の定数（一軸モデル。表 2.1）
+    gen = table([100; 18; 12], [10; 10; 10], [1.569; 1.651; 1.220], ...
+                [0.936; 0.911; 0.667], [0.936; 0.911; 0.667], [5.14; 5.90; 8.97], ...
+                'VariableNames', ["M", "D", "Xd", "Xq", "Xd_p", "Td_p"]);
+
+    %% 潮流設定（P・Q は機器に、|V|・偏角は母線に与えます。NaN は未指定）
+    %          母線 1               母線 2              母線 3
+    switch opt.flow
+        case 0      % 母線 1: slack、母線 2: PV、母線 3: PV（表 2.2 の δ*, E* から計算）
+            delta = [0.4656; 1.0903; 0.6067];      % 表 2.2 の δ*
+            E     = [1.4363; 1.8095; 1.1030];      % 表 2.2 の E*
+            % 発電機は Xq = X'd なので、平衡点では E∠δ の電圧源と jX'd の直列です。
+            % 発電機電流 (E e^{jδ} - V)/(jX'd) = Y V から母線電圧 V を求めます。
+            Y  = [y12, -y12, 0; -y12, y12 + y23, -y23; 0, -y23, y23];
+            yd = 1 ./ (1j*gen.Xd_p);
+            Vc = (diag(yd) + Y) \ (yd .* E .* exp(1j*delta));
+            Pc = real(Vc .* conj(Y*Vc));
+            V  = abs(Vc).';  Varg = [angle(Vc(1)), 0, 0];
+            P  = [NaN,    Pc(2),  Pc(3)];
+            Q  = [NaN,    NaN,    NaN];
+            i_slack = 1;
+        case 1      % 母線 1: PV、母線 2: PQ、母線 3: slack
+            V  = [2,      1,      2];      Varg = [0, 0, 0];
+            P  = [0.5,    -3,     NaN];
+            Q  = [NaN,    0,      NaN];
+            i_slack = 3;
+        case 2      % 母線 1: slack、母線 2: PQ、母線 3: PV
+            V  = [2,      1,      2];      Varg = [0, 0, 0];
+            P  = [NaN,    -3,     0.5];
+            Q  = [NaN,    0,      NaN];
+            i_slack = 1;
+    end
+    for i = 1:3
+        net.add_bus(V=V(i), Varg=Varg(i));
+    end
+
+    %% 送電線（R + jX = 1/y）
+    net.add_branch("pi", [1, 2], "R", real(1/y12), "X", imag(1/y12), "C", 0);
+    net.add_branch("pi", [2, 3], "R", real(1/y23), "X", imag(1/y23), "C", 0);
+
+    %% 機器
+    net.a_Bus{1}.add_component("gen-1axis", "P", P(1), "Q", Q(1), "parameter", gen(1,:));
+    switch opt.comp2
+        case "L_impedance"
+            net.a_Bus{2}.add_component("load-impedance", "P", P(2), "Q", Q(2));
+        case "L_power"
+            net.a_Bus{2}.add_component("load-power", "P", P(2), "Q", Q(2));
+        case "Gen_1axis"
+            net.a_Bus{2}.add_component("gen-1axis", "P", P(2), "Q", Q(2), "parameter", gen(2,:));
+    end
+    net.a_Bus{3}.add_component("gen-1axis", "P", P(3), "Q", Q(3), "parameter", gen(3,:));
+    net.a_Bus{i_slack}.l_isSlack = true;
+
+    %% 潮流計算と平衡点の計算
+    % fsolve で解きます（v4 の既定の Newton 法は、flow=1 で平坦な初期値
+    % （母線 2 の |V| = 1）から発散します）。
+    net.initialize(Solver="fsolve");
 end

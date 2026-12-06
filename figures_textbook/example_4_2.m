@@ -1,77 +1,58 @@
-function example_4_2()
+function example_4_2(varargin)
+% 例 4.2（図 4.2）: 3 母線系統（発電機 3 台）の初期値応答を平衡点からの偏差で描きます
+%
+% 母線 1 の発電機の初期値に摂動を加えたときの Δω、δ、E、P の平衡点からの偏差を描きます。
+% 近似線形モデルではなく非線形モデル（例 2.3 の図 2.10 と同じ計算）で計算します。
+% 引数は net.simulate にそのまま渡します（例: example_4_2(SampleTime=0.01)）。
 
+    % ネットワークの定義（設定の詳細は README を参照）
+    net  = network_example3bus(flow=0, comp2="Gen_1axis", lossless={});
+    gen1 = net.a_Bus{1}.a_Component{1}.s_tag;      % 母線 1 の発電機のタグ（"B001SG1"）
 
+    % 数値解法の設定（ode15s、相対・絶対許容誤差 1e-8）
+    c_opt = [{"Solver", "ode15s", "Tolerance", 1e-8, "AbsoluteTolerance", 1e-8}, varargin];
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%%%%%%%%%%  図4.2パート  %%%%%%%%%%%
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+    % 母線 1 の発電機の回転子偏角 δ を平衡点 + π/6、内部電圧 E を平衡点 + 0.1 にする
+    sc = net.add_scenario("fig4_2", Time=[0, 30]);
+    sc.add_offset(gen1, ["delta"; "Eq"], [pi/6; 0.1], 0);
+    res = net.simulate("fig4_2", c_opt{:});
 
-%近似線形モデルの初期値応答
+    sol   = res.odeResults;
+    t     = sol.t;
+    color = ["b", "k", "r"];
 
-net = network_example3bus('flow'     ,0,...
-                          'comp2'   ,'Gen_1axis',...
-                          'lossless',{});                                                           %ネットワークの定義(引数の内容はREADMEを参照)
+    figure();
+    sgtitle('図4.2');
 
-x_init = net.x_equilibrium;
-x_init(1) = x_init(1) + pi/6;                                                                       %bus1の周波数偏差の初期値を(平衡点)+pi/6にセット
-x_init(3) = x_init(3) + 0.1;                                                                        %bus1の内部電圧の初期値を(平衡点)+0.1にセット
-out = net.simulate([0, 30], 'x0_sys', x_init, 'linear', false);                                     %0から30秒まで 初期値=x_init 
+    % (a)〜(c) 発電機の状態 Δω、δ、E の平衡点からの偏差
+    sv_state = ["omega", "delta", "Eq"];
+    sv_sub   = ["(a) $\Delta\omega^{\rm{lin}}$", "(b) $\delta^{lin}$", "(c) $E^{lin}$"];
+    rm_ylim  = [-0.005, 0.005; -pi, pi; -1, 1];
+    i_state  = [2, 1, 3];                         % 状態の並び [delta; omega; Eq] での位置
+    for k = 1:3
+        subplot(2, 2, k)
+        hold on
+        for i = 1:3
+            x_eq = net.a_Bus{i}.a_Component{1}.rv_Xequilibrium(i_state(k));
+            plot(t, sol.Bus(i).Component(1).X.(sv_state(k)) - x_eq, color(i))
+        end
+        ylim(rm_ylim(k, :))
+        subtitle(sv_sub(k), 'Interpreter', 'latex')
+    end
 
-a_color = {'b', 'k', 'r'};
+    % (d) 母線から送電網へ送る有効電力 P の平衡点からの偏差
+    subplot(2, 2, 4)
+    hold on
+    for i = 1:3
+        V  = sol.Bus(i).V{:, 1} + 1j*sol.Bus(i).V{:, 2};
+        I  = sol.Bus(i).I{:, 1} + 1j*sol.Bus(i).I{:, 2};
+        bus = net.a_Bus{i};
+        P_eq = real(bus.c_Vequilibrium .* conj(bus.c_Iequilibrium));
+        plot(t, real(V .* conj(I)) - P_eq, color(i))
+    end
+    ylim([-1.5, 1.5])
+    subtitle('(d) $P^{lin}$', 'Interpreter', 'latex')
 
-figure();
-sgtitle('図4.2');
-
-%%図4_2(a) 近似値モデルの初期値応答
-subplot(2, 2, 1)
-hold on
-for bus_idx = 1:3
-    omega_equilibrium = net.a_bus{bus_idx}.component.x_equilibrium(2);
-    plot(out.t, out.X{bus_idx}(:, 2) - omega_equilibrium, a_color{bus_idx})                         %bus1,2,3の∆ω^{lin}を時系列プロット
-end
-ylim([-0.005, 0.005])
-subtitle('(a) $\Delta\omega^{\rm{lin}}$', 'Interpreter', 'latex')
-
-%%図4_2(b) 近似値モデルの初期値応答
-subplot(2, 2, 2)
-hold on
-for bus_idx = 1:3
-    omega_equilibrium = net.a_bus{bus_idx}.component.x_equilibrium(1);
-    plot(out.t, out.X{bus_idx}(:, 1) - omega_equilibrium, a_color{bus_idx})                         %bus1,2,3のδi^{lin}を時系列プロット
-end
-ylim([-pi, pi])
-subtitle('(b) $\delta^{lin}$', 'Interpreter', 'latex')
-
-%%図4_2(c) 近似値モデルの初期値応答
-subplot(2, 2, 3)
-hold on
-for bus_idx = 1:3
-    omega_equilibrium = net.a_bus{bus_idx}.component.x_equilibrium(3);
-    plot(out.t, out.X{bus_idx}(:, 3) - omega_equilibrium, a_color{bus_idx})                         %bus1,2,3のδEi^{lin}を時系列プロット
-end
-ylim([-1 1])
-subtitle('(c) $E^{lin}$', 'Interpreter', 'latex')
-
-%%図4_2(d) 近似値モデルの初期値応答
-subplot(2, 2, 4)
-hold on
-V = tools.hcellfun(@(V) V(:, 1)+1j*V(:, 2), out.V);
-I = tools.hcellfun(@(I) I(:, 1)+1j*I(:, 2), out.I);
-PQ = V .* conj(I);
-P = real(PQ);
-for bus_idx = 1:3
-    PQ_equilibrium = net.a_bus{bus_idx}.V_equilibrium .* conj(net.a_bus{bus_idx}.I_equilibrium);
-    plot(out.t, P(:,bus_idx) - real(PQ_equilibrium), a_color{bus_idx})                              %bus1,2,3を実線：Pi^{lin}として時系列プロット
-end
-ylim([-1.5, 1.5])
-subtitle('(d) $P^{lin}$', 'Interpreter', 'latex')
-
-
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%%%%%%%%%%  図4.3パート  %%%%%%%%%%%
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-disp('"example_4_6.m" と同様')
-
+    % 図 4.3 は example_4_6 と同じです（表示だけ）
+    disp('"example_4_6.m" と同様')
 end

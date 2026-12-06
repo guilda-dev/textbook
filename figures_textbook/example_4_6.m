@@ -1,146 +1,98 @@
 function example_4_6()
+% 例 4.6: 偏角の広がり θ1 と送電網の損失の大きさ θ2 に対する安定性
+%
+% 発電機 3 台の 3 母線系統で、送電線のアドミタンスを y = θ2 Re(y0) + j Im(y0)
+% （(c)、(d) は y0 を 1/100 倍）とし、δ = linspace(-θ1 π/2, θ1 π/2, 3) の点
+% （E は教科書の値）を GUILDA の線形化（get_sys）にかけます。その状態行列 Ψ と、
+% Ψ から取り出した教科書の行列 L、C_E、B_E、A_E の固有値で、各 (θ1, θ2) を分類して描きます。
+% (a)、(c) は D = 10、(b)、(d) は D = 0.1 です。
+%
+% 青の点: Ψ が安定、赤の o: L - C_E A_E^-1 B_E が正定でない、マゼンタの o: その固有値が複素数、
+% シアンの x: A_E の 2 番目の固有値の実部が 0 以上。
     figure;
-    subFig = {'a','b','c','d'};
-    for i = 1:4
-        subplot(2,2,i)
-        func(subFig{i});
-    end
-end
+    sv_sub = ["a", "b", "c", "d"];
+    for i_sub = 1:4
+        subplot(2, 2, i_sub)
+        s_sub = sv_sub(i_sub);
+        n = 3;
+        net = network_example3bus(flow=0, comp2="Gen_1axis", lossless={});
 
-function func(subFig)
-    n = 3;
-    omega0 = 120*pi;
-    
-    %アドミタンス行列の導出
-    y12 = 1.3652 - 1j*11.6041;
-    y32 = 1.9422 - 1j*10.5107;
-    Y = 1*[y12, -y12, 0;
-        -y12, y12+y32, -y32;
-        0, -y32, y32];
-    
-    switch subFig
-        case {'a','b'}
-            Yre = real(Y);
-            Yim = imag(Y);
-        case {'c','d'}
-            Yre = real(Y) / 100;
-            Yim = imag(Y) / 100;
-    end
-        
-    %発電機モデルのパラメータを設定
-    Xq = diag([0.936; 0.911; 0.667]);
-    Xd = diag([1.569; 1.651; 1.220]);
-    M = diag([100; 18; 12]);
-    switch subFig
-        case {'a','c'}
-            D = 1*diag([10; 10; 10]);
-        case {'b','d'}
-            D = 0.01*diag([10; 10; 10]);
-    end
-    T = diag([5.14; 5.90; 8.97]);
-
-
-    E =[1.4363; 1.8095; 1.1030];
-    
-    thar1s = [];
-    thar2s = [];
-    
-    thar1u = [];
-    thar2u = [];
-    
-    thar1uc = [];
-    thar2uc = [];
-    
-    thar1ucs = [];
-    thar2ucs = [];
-    
-    thar1uci = [];
-    thar2uci = [];
-    
-    %θ1とθ2の各値におけるシステムの安定性を評価
-    for theta_1 = 0:0.01:1
-        for theta_2 = 0:0.05:5
-
-            Y = theta_2*Yre + 1j*Yim;
-            
-            Gam = Xq - 1j*Xq*conj(Y)*Xq;
-            
-            delta = linspace(-theta_1*pi/2,theta_1*pi/2,n)';
-            
-            K = real( diag(exp(1j*delta))*inv(Gam)*diag(exp(-1j*delta)) );
-            H = imag( diag(exp(1j*delta))*inv(Gam)*diag(exp(-1j*delta)) );
-            
-            
-            L = -diag(E)*K*diag(E);
-            L = L - diag(diag(L));
-            L = L - diag(L*ones(n,1));
-            
-            C = diag(E)*H;
-            C = C - diag(diag(C));
-            C = C + diag( diag(H).*E + H*diag(E)*ones(n,1) );
-            
-            
-            A = K;
-            
-            B = H*diag(E);
-            B = B - diag(diag(B));
-            B = B -diag(B*ones(n,1));
-            
-            
-            AE = (Xd - Xq)*A - Xd*inv(Xq);
-            BE = (Xd - Xq)*B;
-            CE = C;
-            
-            Psi = blkdiag(eye(n),inv(M),inv(T))*[zeros(n), omega0*eye(n), zeros(n);
-                -L, -D, -CE;
-                BE, zeros(n), AE];
-            
-            reeigPsi = sort(real(eig(Psi)),'descend');
-            reeigA = sort(real(eig(AE)),'descend');
-            eigK = eig(L-CE*inv(AE)*BE);
-            reeigK = sort(real(eigK));
-            
-            
-            flg = 0;
-            
-            if reeigPsi(1)<1e-7 & reeigPsi(2)~= 0
-                thar1s = [thar1s theta_1];
-                thar2s = [thar2s theta_2];
-                flg = flg + 1;
-            else
-                thar1u = [thar1u theta_1];
-                thar2u = [thar2u theta_2];
+        % 送電線のアドミタンス y0（(c)、(d) は 1/100 倍）
+        y0 = [1.3652 - 1j*11.6041; 1.9422 - 1j*10.5107];
+        if ismember(s_sub, ["c", "d"])
+            y0 = y0 / 100;
+        end
+        % 制動係数（(b)、(d) は 1/100 倍）
+        if ismember(s_sub, ["b", "d"])
+            for i = 1:n
+                gen = net.a_Bus{i}.a_Component{1};
+                gen.tab_parameter.dynamics.D = 0.01*gen.tab_parameter.dynamics.D;
             end
-            
-            if min(reeigK)<-1e-7 | sum(reeigK)==0 
-                thar1uc = [thar1uc theta_1];
-                thar2uc = [thar2uc theta_2];
-                flg = flg + 1;
+            net.initialize(Solver="fsolve");       % 機器の定数を変えたら線形化の前に必要です
+        end
+        E = [1.4363; 1.8095; 1.1030];
+
+        rv_theta1 = 0:0.01:1;
+        rv_theta2 = 0:0.05:5;
+        delta = cell2mat(arrayfun(@(th) linspace(-th*pi/2, th*pi/2, n)', rv_theta1, "UniformOutput", false));
+        [thar1s, thar2s, thar1u, thar2u, thar1uc, thar2uc, thar1ucs, thar2ucs, thar1uci, thar2uci] = deal([]);
+
+        % θ1 と θ2 の各値におけるシステムの安定性を評価
+        % （θ2 ごとに送電線を書き換え、θ1 の 101 点をまとめて線形化します）
+        lin = cell(numel(rv_theta2), 1);
+        for j = 1:numel(rv_theta2)
+            y = rv_theta2(j)*real(y0) + 1j*imag(y0);
+            for b = 1:2
+                net.a_Branch{b}.tab_parameter.dynamics.R = real(1/y(b));
+                net.a_Branch{b}.tab_parameter.dynamics.X = imag(1/y(b));
             end
-            
-            if sum(abs(imag(eigK)))>1e-7
-                thar1uci = [thar1uci theta_1];
-                thar2uci = [thar2uci theta_2];
-            end
-            
-            if reeigA(2)>=0 
-                thar1ucs = [thar1ucs theta_1];
-                thar2ucs = [thar2ucs theta_2];
+            lin{j} = linear_model_example3bus(net, delta, repmat(E, 1, numel(rv_theta1)));
+        end
+        for i1 = 1:numel(rv_theta1)
+            theta_1 = rv_theta1(i1);
+            for j = 1:numel(rv_theta2)
+                theta_2 = rv_theta2(j);
+                L   = lin{j}.L(:, :, i1);
+                CE  = lin{j}.CE(:, :, i1);
+                BE  = lin{j}.BE(:, :, i1);
+                AE  = lin{j}.AE(:, :, i1);
+                Psi = lin{j}.Psi(:, :, i1);
+
+                reeigPsi = sort(real(eig(Psi)), 'descend');
+                reeigA = sort(real(eig(AE)), 'descend');
+                eigK = eig(L - CE*inv(AE)*BE);                      %#ok<MINV>
+                reeigK = sort(real(eigK));
+
+                if reeigPsi(1) < 1e-7 && reeigPsi(2) ~= 0
+                    thar1s = [thar1s theta_1];                       %#ok<AGROW>
+                    thar2s = [thar2s theta_2];                       %#ok<AGROW>
+                else
+                    thar1u = [thar1u theta_1];                       %#ok<AGROW>
+                    thar2u = [thar2u theta_2];                       %#ok<AGROW>
+                end
+                if min(reeigK) < -1e-7 || sum(reeigK) == 0
+                    thar1uc = [thar1uc theta_1];                     %#ok<AGROW>
+                    thar2uc = [thar2uc theta_2];                     %#ok<AGROW>
+                end
+                if sum(abs(imag(eigK))) > 1e-7
+                    thar1uci = [thar1uci theta_1];                   %#ok<AGROW>
+                    thar2uci = [thar2uci theta_2];                   %#ok<AGROW>
+                end
+                if reeigA(2) >= 0
+                    thar1ucs = [thar1ucs theta_1];                   %#ok<AGROW>
+                    thar2ucs = [thar2ucs theta_2];                   %#ok<AGROW>
+                end
             end
         end
+
+        % 解析結果をプロット
+        plot(thar1s, thar2s, 'ob', 'MarkerFaceColor', 'b', 'MarkerSize', 6);
+        hold on;
+        grid on;
+        plot(thar1uc, thar2uc, 'or', 'MarkerSize', 6);
+        plot(thar1uci, thar2uci, 'om', 'MarkerSize', 9);
+        plot(thar1ucs, thar2ucs, 'xc', 'MarkerSize', 9);
+        xlabel('\theta_1')
+        ylabel('\theta_2')
     end
-    
-
-    %解析結果をプロット
-    plot(thar1s,thar2s,'ob','MarkerFaceColor','b','MarkerSize',6);
-    hold on;
-    grid on;
-    plot(thar1uc,thar2uc,'or','MarkerSize',6);
-    plot(thar1uci,thar2uci,'om','MarkerSize',9);
-    plot(thar1ucs,thar2ucs,'xc','MarkerSize',9);
-    xlabel('\theta_1')
-    ylabel('\theta_2')
 end
-
-
-

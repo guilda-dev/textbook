@@ -1,60 +1,75 @@
-function example_5_2()
+function example_5_2(varargin)
+% 例 5.2（図 5.3）: AGC の寄与係数の変化に対する有効電力の時間応答
+%
+% 母線 1・3 の発電機に AGC を付け、機械入力の定常値を 0 にして（機械入力は AGC が
+% すべて与えます）、寄与係数 [alpha1; alpha3] = [beta1; beta3] を 0〜20 秒は [1; 1]、
+% 20〜40 秒は [1; 3]、40〜60 秒は [3; 1] にします。区間ごとに計算し、前の区間の最後の
+% 状態（AGC の状態を含む）から次の区間を始めます。
+% (a) 母線 1（青の実線）と母線 3（赤の破線）の有効電力、(b) 送電損失 P1+P2+P3 を描きます。
+% 引数は net.simulate にそのまま渡します（例: example_5_2(SampleTime=0.01)）。
 
-%図5_3_寄与係数の変化に対する有効電力の時間応答
+    % 数値解法の設定（ode15s、相対・絶対許容誤差 1e-8）
+    c_opt = [{"Solver", "ode15s", "Tolerance", 1e-8, "AbsoluteTolerance", 1e-8, "Format", "struct"}, varargin];
 
-net = network_example3bus('flow'     ,2,...
-                          'comp2'   ,'L_power',...
-                          'lossless',{'br23'});                                             %電力系統モデルを定義(各引数の設定内容はREADMEを参照)
+    net = network_example3bus(flow=2, comp2="L_power", lossless="br23");
+    ib  = [1, 3];                    % 発電機の母線
+    g   = {net.a_Bus{1}.a_Component{1}, net.a_Bus{3}.a_Component{1}};
+    agc = net.add_global_controller("agc-PI", g, parameter=struct(kP=100, kI=500));
 
-con = controller_broadcast_PI_AGC(net, [1, 3], [1, 3], -100, -500);                         %AGCコントローラモデルを定義
-net.add_controller_global(con);                                                             %AGCコントローラモデルを電力系統モデルに付加
+    % AGC の積分器 xi の初期値: 1 区間目は 2 台の発電機で母線 2 の負荷 P2 を半分ずつ受け持つ値
+    % （P2/(2*Ki)、Ki = -500）、2 区間目からは前の区間の最後の値です。
+    % 初期値は、平衡点からのずれとして add_offset で AGC の状態 xi に与えます。
+    P2  = net.a_Bus{2}.a_Component{1}.tab_parameter.powerflow.P;
+    xi0 = P2 / (2 * -500);
 
-net.a_bus{1}.component.governor.P = 0;
-net.a_bus{3}.component.governor.P = 0;                                                      %母線1,3の発電機のPmechの定常値を0
+    K = [1, 1; 1, 3; 3, 1];          % 区間ごとの寄与係数（alpha = beta）
+    c_sol = cell(3, 1);
+    for k = 1:3
+        T = 20*[k-1, k];
+        agc.tab_parameter.dynamics.alpha = K(k, :).';
+        agc.tab_parameter.dynamics.beta  = K(k, :).';
+        net.initialize(Solver="fsolve");          % 寄与係数の変更を反映（平衡点は変わりません）
+        if k > 1
+            xi0 = c_sol{k-1}.a_GlobalController{1}.x.xi(end);
+        end
 
-%0秒から20秒のシミュレーション
-net.a_controller_global{1}.set_K_input([1; 1])                                              %AGCコントローラの入力ポートに対する寄与係数を[alpha1;alpha3]=[1;1]に設定
-net.a_controller_global{1}.set_K_observe([1; 1])                                            %AGCコントローラの観測ポートに対する寄与係数を[beta1;beta3]=[1;1]に設定
-x0_system = net.x_equilibrium;                                                              %シミュレーションの初期値は平衡点のまま
-x0_controller = net.a_bus{2}.P / (2 * net.a_controller_global{1}.Ki);                       %コントローラの初期値を設定
+        sc = net.add_scenario("term" + k, Time=T);
+        sc.add_offset(agc.s_tag, "xi", xi0 - agc.rv_Xequilibrium, T(1));
+        for i = 1:2
+            % 機械入力: 定常値を 0 にします（機械入力は AGC がすべて与えます）
+            Pm0 = g{i}.rv_Uequilibrium(g{i}.sv_u == "Pmech");
+            sc.add_input(g{i}.s_tag, "Pmech", -Pm0, T);
+            % 発電機の状態の初期値: 1 区間目は平衡点、2 区間目からは前の区間の最後の状態
+            if k > 1
+                x_end = c_sol{k-1}.a_Bus{ib(i)}.a_Component{1}.x{end, :}.';
+                sc.add_offset(g{i}.s_tag, g{i}.sv_x, x_end - g{i}.rv_Xequilibrium, T(1));
+            end
+        end
+        c_sol{k} = net.simulate("term" + k, c_opt{:});
+    end
 
-out_term{1} = net.simulate([0, 20], 'x0_sys', x0_system, 'x0_con_global', x0_controller);   %解析実行
+    % 3 区間をつないで、母線の有効電力 P = Re(V conj(I)) を求めます
+    t = []; P = [];
+    for k = 1:3
+        sol = c_sol{k};
+        Pk  = zeros(numel(sol.t), 3);
+        for i = 1:3
+            V = sol.a_Bus{i}.V{:, 1} + 1j*sol.a_Bus{i}.V{:, 2};
+            I = sol.a_Bus{i}.I{:, 1} + 1j*sol.a_Bus{i}.I{:, 2};
+            Pk(:, i) = real(V .* conj(I));
+        end
+        t = [t; sol.t(:)]; %#ok<AGROW>
+        P = [P; Pk];       %#ok<AGROW>
+    end
 
-%20秒から40秒のシミュレーション
-net.a_controller_global{1}.set_K_input([1; 3])                                              %AGCコントローラの入力ポートに対する寄与係数を[alpha1;alpha3]=[1;3]に変化
-net.a_controller_global{1}.set_K_observe([1; 3])                                            %AGCコントローラの観測ポートに対する寄与係数を[beta1;beta3]=[1;3]に変化
-x0_system     = tools.vcellfun( @(X) X(end,:).', out_term{1}.X);
-x0_controller = tools.vcellfun( @(X) X(end,:).', out_term{1}.Xk_global);                    %term1のシミュレーションの最終値を初期値に
-out_term{2} = net.simulate([20, 40], 'x0_sys', x0_system, 'x0_con_global', x0_controller);  %解析実行
+    figure()
+    subplot(1, 2, 1)
+    plot(t, P(:, 1), "b", t, P(:, 3), "--r")
+    ylim([-1, 4])
+    subtitle("(a) 青実線:P1, 赤波線:P3 ")
 
-%40秒から60秒のシミュレーション
-net.a_controller_global{1}.set_K_input([3; 1])                                              %AGCコントローラの入力ポートに対する寄与係数を[alpha1;alpha3]=[3;1]に変化
-net.a_controller_global{1}.set_K_observe([3; 1])                                            %AGCコントローラの観測ポートに対する寄与係数を[beta1;beta3]=[3;1]に変化
-x0_system     = tools.vcellfun( @(X) X(end,:).', out_term{2}.X);
-x0_controller = tools.vcellfun( @(X) X(end,:).', out_term{2}.Xk_global);                    %term2のシミュレーションの最終値を初期値に
-out_term{3} = net.simulate([40, 60], 'x0_sys', x0_system, 'x0_con_global', x0_controller);  %解析実行
-
-
-%プロット用にデータを整形      
-time = tools.vcellfun(@(out) out.t, out_term);
-V = @(out) tools.hcellfun(@(V) V(:, 1)+1j*V(:, 2), out.V);
-I = @(out) tools.hcellfun(@(I) I(:, 1)+1j*I(:, 2), out.I);
-PQ = @(out)  V(out) .* conj(I(out));
-PQ = tools.vcellfun(@(out) PQ(out), out_term);
-P = real(PQ);
-
-figure()
-
-%(a) 青実線:P1, 赤波線:P3 
-subplot(1, 2, 1)
-plot(time, P(:, 1), 'b', time, P(:, 3), '--r')
-ylim([-1, 4])
-subtitle('(a) 青実線:P1, 赤波線:P3 ')
-
-%(b) 送電損失 P1+P2+P3
-subplot(1, 2, 2)
-plot(time, P(:, 1) + P(:, 2) + P(:, 3), 'b')
-ylim([0, 0.03])
-subtitle('(b) 送電損失 P1+P2+P3')
-
+    subplot(1, 2, 2)
+    plot(t, P(:, 1) + P(:, 2) + P(:, 3), "b")
+    ylim([0, 0.03])
+    subtitle("(b) 送電損失 P1+P2+P3")
 end
