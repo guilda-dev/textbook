@@ -15,6 +15,10 @@ function s_root = setup_guilda()
 % A GUILDA from another folder that is already on the path is removed from
 % the path first (GUILDA.rmpath and its root folder), so the classes of only
 % one GUILDA are found.
+% The functions of GUILDA that this MATLAB session already ran (from the old
+% folder and from the chosen one) are cleared, so their caches (persistent
+% variables such as the settings of GUILDA.config) are built again from the
+% chosen GUILDA; the workspace is not touched.
 % Then the GUILDA root and its folders are added (GUILDA.addpath, without its
 % log), as GUILDA does at startup, and one line tells which GUILDA is used.
 % Start GUILDA as usual afterwards (>> GUILDA) when its other startup
@@ -58,6 +62,24 @@ function s_root = setup_guilda()
         rmpath(s_other);
     end
     addpath(s_root);
+
+    % Persistent caches of a GUILDA used earlier in this session would be stale:
+    % MATLAB reloads a function only when its file changes, so after guilda/ is
+    % checked out at another commit in place, an unchanged file such as
+    % @GUILDA/config.m keeps the settings read from the old commit (a new
+    % setting such as Startup.ModelFolder is then missing). Clearing a loaded
+    % file by its full path drops it with its persistent variables; the paths
+    % are matched as MATLAB loaded them (the roots that which returns).
+    sv_prefix = string(fileparts(fileparts(which("GUILDA")))) + filesep;
+    if strlength(s_found) > 0
+        sv_prefix(end+1) = string(fileparts(fileparts(s_found))) + filesep;
+    end
+    sv_loaded = string(inmem("-completenames"));
+    sv_loaded = sv_loaded(startsWith(sv_loaded, sv_prefix));
+    if ~isempty(sv_loaded)
+        clear(sv_loaded{:});
+    end
+
     s_log = string(evalc("GUILDA.addpath();"));
     sv_failed = splitlines(s_log);
     sv_failed = sv_failed(contains(sv_failed, "failed", "IgnoreCase", true));
