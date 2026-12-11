@@ -94,10 +94,10 @@
 | `example3.9` | `func_ex2.m`、`main_ex2.m` | プログラム3-3、3-4 |
 | `example3.10` | `func_ex3.m`、`main_ex3.m` | プログラム3-5、3-6 |
 | `example3.11` | `bus_slack.m`、`bus_generator.m`、`bus_load.m`、`func_power_flow.m`、`main_ex4.m` | プログラム3-7〜3-11 |
-| `example3.12` | `branch.m`、`get_admittance_matrix.m`、`main_admittance.m` | プログラム3-12〜3-14 |
+| `example3.12` | `branch.m`、`get_admittance_matrix.m`、`main_admittance_matrix.m` | プログラム3-12〜3-14 |
 | `example3.13` | `calculate_power_flow.m`、`main_power_flow.m` | プログラム3-15、3-16 |
 | `example3.14` | `func_RLC_ode.m`、`main_RLC_ode.m`、`func_RLC_dae.m`、`main_RLC_dae.m` | プログラム3-17〜3-20 |
-| `example3.15` | `func_simulation_3bus.m`、`main_simulation_3bus_simple.m` | プログラム3-21、3-22 |
+| `example3.15` | `func_simulation_3bus.m`、`main_simulation_simple.m` | プログラム3-21、3-22 |
 | `example3.16` | `generator.m`、`load_impedance.m`、`func_simulation.m`、`simulate_power_system.m`、`main_simulation_3bus.m` | プログラム3-23〜3-27 |
 | `example3.17` | `generator.m`、`load_impedance.m`、`main_simulation_3bus_equilibrium.m` | プログラム3-28〜3-30 |
 | `example3.18` | `func_simulation.m`、`simulate_power_system.m`、`main_simulation_3bus_fault.m` | プログラム3-31〜3-33 |
