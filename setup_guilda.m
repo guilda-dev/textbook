@@ -21,6 +21,9 @@ function s_root = setup_guilda()
 % chosen GUILDA; the workspace is not touched.
 % Then the GUILDA root and its folders are added (GUILDA.addpath, without its
 % log), as GUILDA does at startup, and one line tells which GUILDA is used.
+% The folder figures_textbook next to this file is added too, so the live
+% scripts there find network_example3bus and linear_model_example3bus from
+% any current folder.
 % Start GUILDA as usual afterwards (>> GUILDA) when its other startup
 % operations are needed.
     arguments (Output)
@@ -86,6 +89,8 @@ function s_root = setup_guilda()
     if ~isempty(sv_failed)
         fprintf("%s\n", sv_failed);
     end
+
+    addpath(fullfile(s_here, "figures_textbook"));
 
     fprintf("GUILDA: %s (%s)\n", s_root, s_source);
 end
