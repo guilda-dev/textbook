@@ -11,3 +11,9 @@ func_curried = @(x) func_ex3(x, Y);
 
 x_sol = fsolve(func_curried, x0, options);
 [~, V, I, P, Q] = func_curried(x_sol);
+Vabs = abs(V);
+Vangle = angle(V);
+display('Vabs:'), display(Vabs')
+display('Vangle:'), display(Vangle')
+display('P:'), display(P')
+display('Q:'), display(Q')
