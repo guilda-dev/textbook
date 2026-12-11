@@ -15,7 +15,7 @@ function s_root = setup_guilda()
 % A GUILDA from another folder that is already on the path is removed from
 % the path first (GUILDA.rmpath and its root folder), so the classes of only
 % one GUILDA are found.
-% The functions of GUILDA that this MATLAB session already ran (from the old
+% The functions of GUILDA that this MATLAB session already ran (from the other
 % folder and from the chosen one) are cleared, so their caches (persistent
 % variables such as the settings of GUILDA.config) are built again from the
 % chosen GUILDA; the workspace is not touched.
@@ -60,7 +60,7 @@ function s_root = setup_guilda()
         try
             evalc("GUILDA.rmpath();");   % keeps the root folder on the path
         catch
-            % an older GUILDA may fail to remove its folders; its root is removed below
+            % GUILDA.rmpath of the other GUILDA may fail; its root is removed below
         end
         rmpath(s_other);
     end
@@ -69,7 +69,7 @@ function s_root = setup_guilda()
     % Persistent caches of a GUILDA used earlier in this session would be stale:
     % MATLAB reloads a function only when its file changes, so after guilda/ is
     % checked out at another commit in place, an unchanged file such as
-    % @GUILDA/config.m keeps the settings read from the old commit (a new
+    % @GUILDA/config.m keeps the settings read from the earlier commit (a new
     % setting such as Startup.ModelFolder is then missing). Clearing a loaded
     % file by its full path drops it with its persistent variables; the paths
     % are matched as MATLAB loaded them (the roots that which returns).
