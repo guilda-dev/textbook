@@ -1,4 +1,3 @@
-cd(fileparts(mfilename('fullpath')))  % このスクリプトのフォルダに移ります（教科書のコードにはない行です）
 clear
 close all
 
