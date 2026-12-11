@@ -1,5 +1,5 @@
 function net = network_example3bus(opt)
-% 教科書の 3 母線系統（例 2.1）を GUILDA v4 で作り、潮流計算まで済ませて返します。
+% 教科書の 3 母線系統（例 2.1）を GUILDA で作り、潮流計算まで済ませて返します。
 %
 % net = network_example3bus(flow=1, comp2="L_impedance", lossless="br23")
 %
@@ -81,7 +81,7 @@ function net = network_example3bus(opt)
     net.a_Bus{i_slack}.l_isSlack = true;
 
     %% 潮流計算と平衡点の計算
-    % fsolve で解きます（v4 の既定の Newton 法は、flow=1 で平坦な初期値
+    % fsolve で解きます（GUILDA の既定の Newton 法は、flow=1 で平坦な初期値
     % （母線 2 の |V| = 1）から発散します）。
     net.initialize(Solver="fsolve");
 end

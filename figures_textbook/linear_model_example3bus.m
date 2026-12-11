@@ -1,5 +1,5 @@
 function lin = linear_model_example3bus(net, delta, E)
-% 発電機 3 台の 3 母線系統を、指定した δ、E の点で GUILDA v4 の線形化（get_sys）にかけ、
+% 発電機 3 台の 3 母線系統を、指定した δ、E の点で GUILDA の線形化（get_sys）にかけ、
 % 教科書 4 章の近似線形化モデルの行列を返します（例 4.3、4.4、4.6 で使います）。
 %
 % lin = linear_model_example3bus(net, delta, E)
@@ -56,7 +56,7 @@ function lin = linear_model_example3bus(net, delta, E)
         end
     end
 
-    % v4 の線形化: 母線電圧を消去した ODE（Type="ODE"）、時定数を掛けた形（Form="absorbed"）
+    % GUILDA の線形化: 母線電圧を消去した ODE（Type="ODE"）、時定数を掛けた形（Form="absorbed"）
     [res, flag, output] = net.get_sys(P, Type="ODE", Form="absorbed");
     if ~flag
         error("linear_model_example3bus: 線形化に失敗しました（%s）。", output.message);
