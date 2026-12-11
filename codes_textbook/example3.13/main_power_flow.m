@@ -1,3 +1,4 @@
+cd(fileparts(mfilename('fullpath')))  % このスクリプトのフォルダに移ります（教科書のコードにはない行です）
 a_bus = cell(3, 1);
 a_bus{1} = bus_slack(2, 0);
 a_bus{2} = bus_load(-3, 0);

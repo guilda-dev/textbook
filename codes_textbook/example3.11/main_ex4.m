@@ -1,3 +1,4 @@
+cd(fileparts(mfilename('fullpath')))  % このスクリプトのフォルダに移ります（教科書のコードにはない行です）
 x0 = [1; 0; 1; 0; 1; 0];
 options = optimoptions('fsolve', 'Display', 'iter');
 y12 = 1.3652 - 11.6040j;
