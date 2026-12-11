@@ -1,8 +1,4 @@
 function [out, Vhat, Ihat, Phat, Qhat] = func_ex3(x, Y)
-% x: [Real(V1), Imag(V1),
-%     Real(V2), Imag(V2),
-%     Real(V3), Imag(V3)]';
-
 V1abs = 2;
 V1angle = 0;
 
