@@ -12,7 +12,7 @@
 - `README.mlx`: 目次（MATLAB で開きます）
 - `figures_textbook/`: 教科書のグラフを描くライブスクリプト（`example_X_Y.mlx`）と、共通の関数。GUILDA を使います。
 - `codes_textbook/`: 教科書に載っているプログラム（プログラム3-1〜3-38、例 3.8〜3.19）を、載っているとおりに収めたもの。GUILDA は使いません。
-- `setup_guilda.m`: GUILDA と `figures_textbook` を MATLAB のパスに加えます。
+- `setup_guilda.m`: GUILDA と `figures_textbook` を MATLAB のパスに加えます。MATLAB のセッションごとに 1 回実行します。
 
 ## 必要なもの
 
@@ -26,8 +26,18 @@
 
   - 手元の GUILDA: MATLAB で環境変数 `GUILDA_ROOT` にそのフォルダを指定します（`setenv("GUILDA_ROOT", "/path/to/guilda")`）。
 
-`setup_guilda` は `GUILDA_ROOT`、サブモジュール `guilda/` の順に GUILDA を探し、見つからなければ用意の仕方を表示して止まります。
-`figures_textbook` の各ライブスクリプトは、最初の「準備」の節で `setup_guilda` を呼びます。
+## はじめに: `setup_guilda` を 1 回実行する
+
+MATLAB を起動したら、`figures_textbook` や `codes_textbook` のスクリプトを実行する前に、`setup_guilda` を 1 回実行してください。
+MATLAB のセッションごとに 1 回で十分です。このフォルダ（リポジトリのルート）を現在のフォルダにして実行します
+（`README.mlx` の「setup_guilda を実行する」のリンクなら、現在のフォルダはどこでもかまいません）。
+
+```matlab
+setup_guilda
+```
+
+`setup_guilda` は `GUILDA_ROOT`、サブモジュール `guilda/` の順に GUILDA を探してパスに加え、`figures_textbook` もパスに加えます。
+GUILDA が見つからなければ、用意の仕方を表示して止まります。
 
 ## `figures_textbook`（教科書の図）
 
@@ -69,7 +79,7 @@
   （表 2.2 は母線 2 が発電機の場合の値です）。
 
 - `linear_model_example3bus.m`: 発電機 3 台の 3 母線系統を、教科書の点（δ、E を数値で与えます）で
-  `net.get_sys(点, Type="ODE", Form="absorbed")` にかけ、その状態行列から 4 章の行列を取り出します（例 4.2、4.3、4.4、4.6）。
+  `net.get_sys(点, Type="ODE", Form="absorbed")` にかけ、その状態行列から 4 章の行列を取り出します（例 4.2、4.3、4.4、4.5、4.6）。
 
   | 教科書の行列 | GUILDA の線形化（状態を [δ; Δω; E] の順に並べた `res.A` = Ψ） |
   |:---|:---|
