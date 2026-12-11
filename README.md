@@ -1,119 +1,106 @@
-# 教科書のプログラム（GUILDA v4 版）
+# 教科書のプログラム
 
 石崎孝幸 編著『電力系統のシステム制御工学 ―システム数理とMATLABシミュレーション―』（コロナ社, 2022）
-のサンプルコードとグラフ作成用コードを、GUILDA v4 で書いたものです。
+のサンプルコードと、教科書のグラフを描くプログラムです。
+
+**目次は MATLAB で `README.mlx` を開いて見てください。** `README.mlx` は例ごとの目次で、ファイル名をクリックすると
+そのファイルがエディターで開きます（このフォルダを MATLAB の現在のフォルダにしてから開きます）。
+このページ（GitHub）からはファイルを開けないので、ファイルの一覧だけを載せます。
 
 ## フォルダの内容
 
-- `figures_textbook/`: 教科書のグラフを描くプログラムと、3 母線系統を作る `network_example3bus.m`
-- `exe_figures_textbook.m`: 例の番号を入力して、グラフを描くプログラムを実行します
-- `codes_textbook/`: 教科書のサンプルコード（対応表は [`codes_textbook/README.md`](codes_textbook/README.md)）
-- `exe_codes_textbook.m`: 例の番号を入力して、サンプルコードを実行します
-- `setup_guilda.m`: GUILDA を探して MATLAB のパスに加えます
+- `README.mlx`: 目次（MATLAB で開きます）
+- `figures_textbook/`: 教科書のグラフを描くライブスクリプト（`example_X_Y.mlx`）と、共通の関数。GUILDA を使います。
+- `codes_textbook/`: 教科書に載っているプログラム（プログラム3-1〜3-38、例 3.8〜3.19）を、載っているとおりに収めたもの。GUILDA は使いません。
+- `setup_guilda.m`: GUILDA と `figures_textbook` を MATLAB のパスに加えます。
 
 ## 必要なもの
 
-- MATLAB R2025a 以降
-- GUILDA v4。次のどちらかで用意します。
+- MATLAB R2025a 以降と Optimization Toolbox（`fsolve`）。例 4.3、4.4 の図には Control System Toolbox も使います。
+- GUILDA（`figures_textbook` だけに必要です）。次のどちらかで用意します。
   - サブモジュール `guilda/`: クローンした後、このフォルダで次を実行します。
 
     ```bash
     git submodule update --init --depth 1
     ```
 
-  - 手元の GUILDA v4: MATLAB で環境変数 `GUILDA_ROOT` にそのフォルダを指定します（`setenv("GUILDA_ROOT", "/path/to/guilda")`）。
+  - 手元の GUILDA: MATLAB で環境変数 `GUILDA_ROOT` にそのフォルダを指定します（`setenv("GUILDA_ROOT", "/path/to/guilda")`）。
 
 `setup_guilda` は `GUILDA_ROOT`、サブモジュール `guilda/` の順に GUILDA を探し、見つからなければ用意の仕方を表示して止まります。
-`exe_figures_textbook` と `exe_codes_textbook` は最初に `setup_guilda` を呼びます。
+`figures_textbook` の各ライブスクリプトは、最初の「準備」の節で `setup_guilda` を呼びます。
 
-## 実行方法
+## `figures_textbook`（教科書の図）
 
-このフォルダを MATLAB の現在のフォルダにして、
+ライブスクリプトを開いて実行すると、図を描きます。
 
-```matlab
-exe_figures_textbook
-```
-
-を実行し、描きたいグラフに対応する例の番号（例 2.3 なら `2.3` または `2_3`）を入力します。
-グラフが描かれ、エディターに対応するプログラムが開きます。
-
-## `figures_textbook` フォルダ内のファイル対応表
-
-### ネットワーク定義用ファイル `network_example3bus.m`
-
-```matlab
-net = network_example3bus(flow=Value, comp2=Value, lossless=Value)
-```
-
-潮流計算と平衡点の計算まで済ませた `PowerNetwork` を返します。
-
-- `flow`: 潮流設定（既定 1）
-
-  | Value | 指定内容 |
-  |:---|:---|
-  | 0 | 表 2.2 の定常値（δ\*、E\*）に対応する潮流設定 |
-  | 1 | 表 3.1 の潮流設定 |
-  | 2 | 表 3.2 の潮流設定 |
-
-- `comp2`: 母線 2 に付加する機器（既定 `"L_impedance"`）
-
-  | Value | 指定内容 |
-  |:---|:---|
-  | `"L_impedance"` | 定インピーダンス負荷（`load-impedance`） |
-  | `"L_power"` | 定電力負荷（`load-power`） |
-  | `"Gen_1axis"` | 同期発電機の一軸モデル（`gen-1axis`） |
-
-- `lossless`: 損失をなくす送電線（既定 なし）
-
-  | Value | 母線 1-2 間 | 母線 2-3 間 |
-  |:---|:---|:---|
-  | `{}` | 損失あり | 損失あり |
-  | `"br12"` | 損失なし | 損失あり |
-  | `"br23"` | 損失あり | 損失なし |
-  | `["br12", "br23"]` | 損失なし | 損失なし |
-
-`flow=0` は、表 2.2 の発電機の定常値 δ\*、E\* から母線電圧を計算し、母線 1 を slack 母線（その |V|・偏角）、
-母線 2・3 を PV 母線（その P・|V|）にした潮流設定です。平衡点は表 2.2 の δ\*、E\* に一致します
-（表 2.2 は母線 2 が発電機の場合の値です）。
-
-### グラフ作成ファイル
-
-| ファイル名 | 対応箇所 | 図番号 | `flow` | `comp2` | `lossless` | 制御器 |
+| ファイル | 対応箇所 | 図番号 | `flow` | `comp2` | `lossless` | 制御器 |
 |:---|:---:|:---|:---:|:---|:---|:---|
-| `example_2_3.m` | 例 2.3 | 図 2.10〜2.12 | 0 | `Gen_1axis` | `{}` | なし |
-| `example_3_3.m` | 例 3.3 | 図 3.2 | 1, 2 | `L_impedance` | `"br23"` | なし |
-| `example_3_4.m` | 例 3.4 | 図 3.3、図 3.4 | 1, 2 | `L_impedance` | `"br23"` | なし |
-| `example_3_5.m` | 例 3.5 | 図 3.5、図 3.6 | 1, 2 | `L_impedance` | `"br23"` | なし |
-| `example_4_2.m` | 例 4.2 | 図 4.2 | 0 | `Gen_1axis` | `{}` | なし |
-| `example_4_3.m` | 例 4.3 | （蓄積関数） | 0 | `Gen_1axis` | `["br12", "br23"]`、`{}` | なし |
-| `example_4_4.m` | 例 4.4 | （固有値の軌跡） | 0 | `Gen_1axis` | `["br12", "br23"]`、`{}` | なし |
-| `example_4_6.m` | 例 4.6 | （安定性の分類） | 0 | `Gen_1axis` | `{}`（R、X を書き換え） | なし |
-| `example_5_1.m` | 例 5.1 | 図 5.2 | 2 | `L_power` | `"br23"` | なし、AGC（`agc-PI`） |
-| `example_5_2.m` | 例 5.2 | 図 5.3 | 2 | `L_power` | `"br23"` | AGC（`agc-PI`） |
-| `example_5_3.m` | 例 5.3 | 図 5.5 | 2（表 5.2 の 2 つの設定） | `L_power` | `["br12", "br23"]` | AGC（`agc-PI`） |
-| `example_5_5.m` | 例 5.5 | 図 5.12 | 1（例 5.4 の運転点に設定し直します） | `L_impedance` | `"br23"` | AVR（`avr-ST1`）、PSS（`pss-PSS1`） |
+| `example_2_3.mlx` | 例 2.3 | 図 2.10〜2.12 | 0 | `Gen_1axis` | `{}` | なし |
+| `example_3_3.mlx` | 例 3.3 | 図 3.2 | 1, 2 | `L_impedance` | `"br23"` | なし |
+| `example_3_4.mlx` | 例 3.4 | 図 3.3、図 3.4 | 1, 2 | `L_impedance` | `"br23"` | なし |
+| `example_3_5.mlx` | 例 3.5 | 図 3.5、図 3.6 | 1, 2 | `L_impedance` | `"br23"` | なし |
+| `example_4_2.mlx` | 例 4.2 | 図 4.2 | 0 | `Gen_1axis` | `{}` | なし |
+| `example_4_3.mlx` | 例 4.3 | 図 4.5（蓄積関数） | 0 | `Gen_1axis` | `["br12", "br23"]`、`{}` | なし |
+| `example_4_4.mlx` | 例 4.4 | 図 4.9（固有値の軌跡） | 0 | `Gen_1axis` | `["br12", "br23"]`、`{}` | なし |
+| `example_4_6.mlx` | 例 4.6 | 図 4.11（安定性の分類） | 0 | `Gen_1axis` | `{}`（R、X を書き換え） | なし |
+| `example_5_1.mlx` | 例 5.1 | 図 5.2 | 2 | `L_power` | `"br23"` | なし、AGC（`agc-PI`） |
+| `example_5_2.mlx` | 例 5.2 | 図 5.3 | 2 | `L_power` | `"br23"` | AGC（`agc-PI`） |
+| `example_5_3.mlx` | 例 5.3 | 図 5.5 | 2（表 5.2 の 2 つの設定） | `L_power` | `["br12", "br23"]` | AGC（`agc-PI`） |
+| `example_5_5.mlx` | 例 5.5 | 図 5.12 | 1（例 5.4 の運転点に設定し直します） | `L_impedance` | `"br23"` | AVR（`avr-ST1`）、PSS（`pss-PSS1`） |
 
-例 4.2 は非線形モデルの初期値応答です。平衡点からの偏差を描きます。
+各例の計算の条件（運転点、入力の与え方、例 5.5 の平衡点など）は、ライブスクリプトの説明に書いてあります。
 
-例 4.3、4.4、4.6 は `linear_model_example3bus.m` で、同じ系統を教科書の点（δ、E を数値で与えます。損失ありでは flow=0 の平衡点と同じ点、
-損失なしと例 4.6 では平衡点ではありません）で
-`net.get_sys(点, Type="ODE", Form="absorbed")` にかけ、その状態行列から教科書の行列を取り出します。
+旧版（GUILDA v1.1 用、タグ `v1.1`）にある例 4.5、例 5.4、例 5.6、6.2 節、6.3 節の図のプログラムは、ここにはありません。
 
-| 教科書の行列 | v4 の線形化（状態を [δ; Δω; E] の順に並べた `res.A` = Ψ） |
-|:---|:---|
-| Ψ | `res.A`（母線電圧を消去した ODE、時定数を掛けた形） |
-| L | `-M * Ψ(Δω, δ)` |
-| C_E | `-M * Ψ(Δω, E)` |
-| B_E | `T * Ψ(E, δ)` |
-| A_E | `T * Ψ(E, E)` |
+### 共通の関数
 
-母線電圧 V は、与えた δ、E で代数方程式（送電網と発電機の `I = (E e^{jδ} - V)/(j Xd')`）を満たす値にします。
-教科書の式は Xq = Xd' の一軸モデルの場合で、`network_example3bus` の発電機もそうなっています。
-例 4.6 は送電線の R、X と（(b)、(d) では）制動係数 D を書き換え、θ2 ごとに θ1 の 101 点をまとめて線形化します
-（全体で数分かかります）。
+- `network_example3bus.m`: 教科書の 3 母線系統（例 2.1）を作り、潮流計算と平衡点の計算まで済ませて返します。
 
-例 5.5 は教科書の設定で計算します。平衡点は例 5.4 で選ばれた点（内部電圧 E* は表 3.3、回転子偏角の差 δ3* − δ1* = −π/6）で、
-表 3.1 の潮流（flow=1、δ3* − δ1* = 0.32）の平衡点とは違います。`example_5_5.m` は flow=1 の系統から E* と負荷のインピーダンスを取り、
-δ* = [π/6, 0] での母線電圧を求めて、母線 1・3 の P と |V|（母線 3 は偏角も）、母線 2 の P と Q を潮流設定にし直して `net.initialize` します。
-AVR は表 5.5 の例 1、PSS は表 5.7 の例 2（`kpss=20`）、初期値は δ1(0) = 0、δ3(0) = −1 と −π/2 で、ほかの状態（AVR・PSS を含む）は平衡点の値です。
-図の横軸の題は、計算の設定どおり δ3(0) − δ1(0) にしています（教科書の図 5.12 の題は δ1(0) − δ3(0)）。
+  ```matlab
+  net = network_example3bus(flow=Value, comp2=Value, lossless=Value)
+  ```
+
+  - `flow`: 潮流設定（既定 1）。0 = 表 2.2 の定常値（δ\*、E\*）に対応する潮流設定、1 = 表 3.1、2 = 表 3.2。
+  - `comp2`: 母線 2 に付加する機器（既定 `"L_impedance"`）。`"L_impedance"` = 定インピーダンス負荷（`load-impedance`）、
+    `"L_power"` = 定電力負荷（`load-power`）、`"Gen_1axis"` = 同期発電機の一軸モデル（`gen-1axis`）。
+  - `lossless`: 損失をなくす送電線（既定 なし）。`"br12"` = 母線 1-2 間、`"br23"` = 母線 2-3 間。
+
+  `flow=0` は、表 2.2 の発電機の定常値 δ\*、E\* から母線電圧を計算し、母線 1 を slack 母線（その |V|・偏角）、
+  母線 2・3 を PV 母線（その P・|V|）にした潮流設定です。平衡点は表 2.2 の δ\*、E\* に一致します
+  （表 2.2 は母線 2 が発電機の場合の値です）。
+
+- `linear_model_example3bus.m`: 発電機 3 台の 3 母線系統を、教科書の点（δ、E を数値で与えます）で
+  `net.get_sys(点, Type="ODE", Form="absorbed")` にかけ、その状態行列から 4 章の行列を取り出します（例 4.3、4.4、4.6）。
+
+  | 教科書の行列 | GUILDA の線形化（状態を [δ; Δω; E] の順に並べた `res.A` = Ψ） |
+  |:---|:---|
+  | Ψ | `res.A`（母線電圧を消去した ODE、時定数を掛けた形） |
+  | L | `-M * Ψ(Δω, δ)` |
+  | C_E | `-M * Ψ(Δω, E)` |
+  | B_E | `T * Ψ(E, δ)` |
+  | A_E | `T * Ψ(E, E)` |
+
+  母線電圧 V は、与えた δ、E で代数方程式（送電網と発電機の `I = (E e^{jδ} - V)/(j Xd')`）を満たす値にします。
+  教科書の式は Xq = Xd' の一軸モデルの場合で、`network_example3bus` の発電機もそうなっています。
+
+## `codes_textbook`（教科書のプログラム）
+
+教科書に載っているプログラムを、載っているとおりに収めたものです。各例のフォルダの `main_*.m` を実行します。
+`main_*.m` の 1 行目だけは教科書にない行で、そのスクリプトのフォルダに移る `cd` です（スクリプトは同じフォルダの関数を使うため）。
+
+| フォルダ | ファイル | プログラム番号 |
+|:---|:---|:---|
+| `example3.8` | `func_ex1.m`、`main_ex1.m` | プログラム3-1、3-2 |
+| `example3.9` | `func_ex2.m`、`main_ex2.m` | プログラム3-3、3-4 |
+| `example3.10` | `func_ex3.m`、`main_ex3.m` | プログラム3-5、3-6 |
+| `example3.11` | `bus_slack.m`、`bus_generator.m`、`bus_load.m`、`func_power_flow.m`、`main_ex4.m` | プログラム3-7〜3-11 |
+| `example3.12` | `branch.m`、`get_admittance_matrix.m`、`main_admittance.m` | プログラム3-12〜3-14 |
+| `example3.13` | `calculate_power_flow.m`、`main_power_flow.m` | プログラム3-15、3-16 |
+| `example3.14` | `func_RLC_ode.m`、`main_RLC_ode.m`、`func_RLC_dae.m`、`main_RLC_dae.m` | プログラム3-17〜3-20 |
+| `example3.15` | `func_simulation_3bus.m`、`main_simulation_3bus_simple.m` | プログラム3-21、3-22 |
+| `example3.16` | `generator.m`、`load_impedance.m`、`func_simulation.m`、`simulate_power_system.m`、`main_simulation_3bus.m` | プログラム3-23〜3-27 |
+| `example3.17` | `generator.m`、`load_impedance.m`、`main_simulation_3bus_equilibrium.m` | プログラム3-28〜3-30 |
+| `example3.18` | `func_simulation.m`、`simulate_power_system.m`、`main_simulation_3bus_fault.m` | プログラム3-31〜3-33 |
+| `example3.19` | `generator.m`、`load_impedance.m`、`func_simulation.m`、`simulate_power_system.m`、`main_simulation_3bus_input.m` | プログラム3-34〜3-38 |
+
+各フォルダには、ほかに、前の例で作った関数（`branch.m`、`bus_slack.m` など）も入っています。
